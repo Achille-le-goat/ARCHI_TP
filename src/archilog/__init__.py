@@ -19,6 +19,11 @@ class Item:
 @click.group()
 def cli():
     pass
+@cli.command()
+def afficher():
+    print(db.execute("SELECT * FROM cagnottes").fetchall())
+    print(db.execute("SELECT * FROM depenses").fetchall())
+
 
 @cli.command()
 def suprimerContenue():
@@ -28,10 +33,7 @@ def suprimerContenue():
     db.commit()
 
 
-@cli.command()
-def afficher():
-    print(db.execute("SELECT * FROM cagnottes").fetchall())
-    print(db.execute("SELECT * FROM depenses").fetchall())
+
 
 
 
@@ -88,16 +90,9 @@ def calculargent(nom_de_la_cagnotte: str):
     total=db.execute("SELECT montant FROM cagnottes WHERE nom=?",(nom_de_la_cagnotte,)).fetchone()
     nbr_personne=len(db.execute("SELECT * FROM depenses WHERE nom_cagnotte=?",(nom_de_la_cagnotte,)).fetchall())
     total_par_personne= total[0] / nbr_personne
-    dict_gagnant={}
-    dict_perdant={}
-    personneList=db.execute("SELECT * FROM depenses WHERE nom_cagnotte=?",(nom_de_la_cagnotte,)).fetchall()
-    for personne in personneList:
-        credit=float(personne[1])-total_par_personne
-        if credit>0:
-            dict_gagnant[personne[0]]=credit
-        elif credit<0:
-            dict_perdant[personne[0]]=credit
-
+    result=repartitionDesPersonnes(nom_de_la_cagnotte,total_par_personne)
+    dict_gagnant=result[0]
+    dict_perdant=result[1]
     for personneEndette in dict_perdant.keys():
         for personneRiche in dict_gagnant.keys():
             if dict_perdant[personneEndette]<0 and dict_gagnant[personneRiche]!=0:
@@ -112,6 +107,16 @@ def calculargent(nom_de_la_cagnotte: str):
                     dict_perdant[personneEndette]=calcul
 
 
-
+def repartitionDesPersonnes(nom_de_la_cagnotte,total_par_personne):
+    dict_gagnant = {}
+    dict_perdant = {}
+    personneList = db.execute("SELECT * FROM depenses WHERE nom_cagnotte=?", (nom_de_la_cagnotte,)).fetchall()
+    for personne in personneList:
+        credit = float(personne[1]) - total_par_personne
+        if credit > 0:
+            dict_gagnant[personne[0]] = credit
+        elif credit < 0:
+            dict_perdant[personne[0]] = credit
+    return dict_gagnant,dict_perdant
 
 
